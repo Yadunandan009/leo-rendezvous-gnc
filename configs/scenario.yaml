@@ -1,0 +1,42 @@
+# Scenario parameters for phase 1a (LEO rendezvous, 3-DOF relative translation).
+# Provenance tags: PHYSICAL = constant of nature, CHOSEN = design decision with a
+# stated reason, ASSUMED = placeholder to refine. Never report an ASSUMED value as a result.
+
+constants:
+  mu_m3_s2: 3.986004418e14          # PHYSICAL, Earth GM
+  earth_radius_m: 6378.137e3        # PHYSICAL, WGS-84 equatorial
+
+target:
+  orbit: circular                   # CHOSEN, CW requires a circular reference orbit
+  altitude_m: 400.0e3               # CHOSEN, matches Wakker's worked examples (ch. 9, 15)
+  inclination_deg: 51.6             # ASSUMED, ISS-like; no effect on unperturbed CW
+
+chaser:
+  mass_kg: 100.0                    # ASSUMED
+  thrust_max_n: 5.0                 # ASSUMED
+  thrust_min_n: 0.0                 # CHOSEN for 1a; a nonzero minimum is the 1b (powered descent) case
+  isp_s: 220.0                      # ASSUMED
+
+# Relative state in the target frame: x radial out, y along-track, z cross-track.
+initial_relative:
+  position_m: [0.0, -5000.0, 0.0]   # CHOSEN, Wakker 15.3 "last hold point" 5 km behind
+  velocity_m_s: [0.0, 0.0, 0.0]     # CHOSEN, hold point means zero relative velocity
+
+terminal:
+  position_m: [0.0, 0.0, 0.0]       # docking port at the target origin
+  speed_max_m_s: 0.05               # ASSUMED, docking latches need a small nonzero closing speed
+  approach_axis: null               # TBD by user: V-bar or R-bar (Wakker 15.4 compares them)
+  cone_half_angle_deg: null         # TBD by user, design variable of the guidance problem
+  horizon_s: null                   # TBD by user; Wakker 15.2 shows flight time matters (singular at nt = 0, 2pi, ...)
+
+cw_validity:
+  # Wakker p.208 rule of thumb: accurate for up to one orbit and these ratios to orbit radius.
+  max_abs_x_over_r: 8.0e-3          # PHYSICAL (from the book's linearization limit)
+  max_abs_y_over_r: 6.0e-2
+  max_abs_z_over_r: 6.0e-2
+
+sensors:
+  # Placeholders for the relative-navigation EKF (range and bearing to the target).
+  range_sigma_m: 0.1                # ASSUMED
+  bearing_sigma_deg: 0.1            # ASSUMED
+  rate_hz: 1.0                      # ASSUMED

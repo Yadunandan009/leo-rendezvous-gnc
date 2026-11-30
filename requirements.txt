@@ -1,0 +1,7 @@
+numpy
+scipy
+matplotlib
+pyyaml
+cvxpy
+bsk==2.12.0
+pytest
