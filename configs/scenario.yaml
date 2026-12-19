@@ -3,12 +3,12 @@
 # stated reason, ASSUMED = placeholder to refine. Never report an ASSUMED value as a result.
 
 constants:
-  mu_m3_s2: 3.986004418e14          # PHYSICAL, Earth GM
-  earth_radius_m: 6378.137e3        # PHYSICAL, WGS-84 equatorial
+  mu_m3_s2: 3.986004418e+14         # PHYSICAL, Earth GM (YAML needs the sign in the exponent)
+  earth_radius_m: 6378.137e+3       # PHYSICAL, WGS-84 equatorial
 
 target:
   orbit: circular                   # CHOSEN, CW requires a circular reference orbit
-  altitude_m: 400.0e3               # CHOSEN, matches Wakker's worked examples (ch. 9, 15)
+  altitude_m: 400.0e+3              # CHOSEN, matches Wakker's worked examples (ch. 9, 15)
   inclination_deg: 51.6             # ASSUMED, ISS-like; no effect on unperturbed CW
 
 chaser:

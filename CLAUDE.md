@@ -30,6 +30,13 @@ and rough pseudocode in `docs/derivations/`, even if wrong. No code on first ask
 the user says they are trying to learn something. The closed-book reproduction test is
 the user's own check that it sank in.
 
+**Update 2026-12-20 (the user's request, time is short):** Claude now writes the code
+from the user's finished derivations and explains it. The rule that stays: the user
+derives every formulation on paper first (`docs/derivations/`) and Claude reviews it, and
+code for a module is written only after its derivation exists. Before interviews the user
+does closed-book reproductions of: the CW derivation, what the STM is and why chaining
+holds, the convex formulation, and the EKF measurement model.
+
 ## Conventions
 
 - SI units throughout (m, s, kg, rad). Convert at the edges only.
