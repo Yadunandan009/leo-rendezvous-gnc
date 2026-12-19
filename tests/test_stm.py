@@ -7,24 +7,13 @@ Expected values for the impulse cases are from Wakker, Fundamentals of
 Astrodynamics, sec. 9.4: motion of a satellite after an impulsive shot,
 relative to where it would have been without the shot.
 """
-from pathlib import Path
-
 import numpy as np
 import pytest
-import yaml
 
+from rendezvous.config import load_scenario, mean_motion
 from rendezvous.cw import stm
 
-CONFIG = Path(__file__).resolve().parents[1] / "configs" / "scenario.yaml"
-
-
-def _mean_motion() -> float:
-    cfg = yaml.safe_load(CONFIG.read_text())
-    a = cfg["constants"]["earth_radius_m"] + cfg["target"]["altitude_m"]
-    return float(np.sqrt(cfg["constants"]["mu_m3_s2"] / a**3))
-
-
-N = _mean_motion()
+N = mean_motion(load_scenario())
 PERIOD = 2 * np.pi / N
 DV = 0.5  # m/s, the value used in Wakker's figures
 TIMES = np.array([0.1, 0.25, 0.5, 0.75, 1.0, 1.7, 2.0]) * PERIOD
