@@ -1,38 +1,113 @@
-# leo-rendezvous-gnc
+# LEO rendezvous guidance, navigation and control
 
-Guidance, navigation and control for a LEO rendezvous: a chaser approaches a target in a
-circular orbit, planned with convex optimization and estimated with a relative-state
-Kalman filter, evaluated by Monte Carlo against a nonlinear truth model.
+A chaser spacecraft approaches a target in a 400 km circular orbit, starting from a hold
+point 5 km behind it. The approach is planned with convex optimisation on linearised
+relative dynamics and checked against a nonlinear two-body truth model.
 
-Status: early. See [STATUS.md](STATUS.md) for what is done and what is next.
+**Main result so far:** keeping the chaser inside a 15° approach cone costs **3.49 m/s of
+delta-v, about six times** the 0.60 m/s of the one-orbit two-burn transfer. The two-burn
+path is cheap but unsafe: it drops 1 km below the target and passes 127 m beyond it.
 
-## Phases
+![Convex approach inside the cone versus the two-impulse baseline](docs/figures/convex_approach.png)
 
-| Phase | Scope |
+## Status
+
+| Part | State |
 |---|---|
-| 1a | LEO rendezvous, 3-DOF relative translation. CW dynamics for the controller, nonlinear two-body truth, convex guidance with a thrust bound and approach cone, EKF on range and bearing, Monte Carlo. Attitude is assumed perfect, and the results say so. |
-| 1b | Powered-descent landing, reusing the same solver. A nonzero minimum thrust is where lossless convexification earns its place. |
-| 1c | Attitude / ADCS sub-phase. |
+| Clohessy-Wiltshire state-transition matrix | done |
+| Nonlinear two-body truth model | done |
+| Two-impulse baseline | done |
+| Convex guidance with thrust limit and approach cone | done, open loop |
+| Relative navigation filter (EKF on range and bearing) | next |
+| Closed loop and Monte Carlo | planned |
 
-1b and 1c start only after 1a works.
+[STATUS.md](STATUS.md) has the full checklist.
 
-## How this repo is written
+## Results
 
-Core algorithms (dynamics, guidance, estimator) are derived and written by the repo
-owner, with derivations kept on paper-first in [docs/derivations/](docs/derivations/).
-Config, tooling and docs are scaffolded with Claude Code. Rules are in
-[CLAUDE.md](CLAUDE.md). Every parameter in
-[configs/scenario.yaml](configs/scenario.yaml) is tagged PHYSICAL, CHOSEN or ASSUMED.
+### How far can the linear model be trusted?
 
-## Setup
+Guidance uses the Clohessy-Wiltshire (CW) equations. Compared with the two-body truth
+after one orbit:
+
+| Separation | Position error |
+|---|---|
+| 1 km | 3.3 m |
+| 5 km | 83 m |
+| 10 km | 331 m |
+| 100 km | 33.7 km |
+
+At small separations, doubling the separation multiplies the error by 4.00, as expected
+when the neglected terms are second order.
+
+![CW error against the truth model](docs/figures/cw_vs_truth.png)
+
+### Two-burn baseline
+
+| Transfer time (orbits) | Delta-v (m/s) | Miss in truth model, open loop (m) |
+|---|---|---|
+| 0.25 | 7.70 | 4.9 |
+| 0.5 | 2.83 | 29 |
+| 1.0 | 0.60 | 70 |
+| 1.5 | 2.83 | 82 |
+
+The cost grows without bound near 1.406 orbits, where the targeting matrix is singular.
+
+![Two-impulse delta-v against transfer time](docs/figures/two_impulse_dv.png)
+
+### Convex guidance
+
+A second-order cone program over one orbit, 100 steps: minimise delta-v subject to the
+dynamics, a thrust limit and the approach cone
+([formulation](docs/derivations/convex_formulation.md)).
+
+| Cone half-angle | Delta-v (m/s) |
+|---|---|
+| none | 0.60 |
+| 30° | 1.69 |
+| 15° | 3.49 |
+| 10° | 5.02 |
+| 5° | 7.70 |
+
+With no cone the solver reproduces the two-burn cost, which is a check on the solver setup.
+
+## Limitations
+
+- **Open loop.** The plans assume the state is known exactly. Flown in the truth model, the
+  15° plan misses by 62 m. Closing that gap needs the filter and replanning.
+- No J2, drag or other perturbations.
+- Attitude is assumed perfect, and the thruster can point anywhere. Mass is constant.
+- The cone is enforced at the 100 time points only; in between, the path leaves it by up to
+  0.29 m.
+- Chaser mass, thrust and sensor noise are placeholders, tagged ASSUMED in
+  [configs/scenario.yaml](configs/scenario.yaml).
+
+## Run it
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python scripts/check_env.py
+.venv/bin/python -m pytest
+PYTHONPATH=. .venv/bin/python scripts/cw_vs_truth.py
+PYTHONPATH=. .venv/bin/python scripts/two_impulse_baseline.py
+PYTHONPATH=. .venv/bin/python scripts/convex_approach.py
 ```
+
+| Path | Contents |
+|---|---|
+| `rendezvous/cw.py` | State-transition matrix |
+| `rendezvous/truth.py` | Nonlinear two-body model and frame conversions |
+| `rendezvous/two_impulse.py` | Two-burn transfer |
+| `rendezvous/guidance.py` | Convex guidance |
+| `tests/` | Checks against published values and independent numerical methods |
+
+## How this was built
+
+I derived the CW equations and the state-transition matrix by hand. The code was written
+with Claude Code, an AI assistant, and is checked by the tests. Working rules are in
+[CLAUDE.md](CLAUDE.md).
 
 ## Reference
 
 Wakker, *Fundamentals of Astrodynamics* (TU Delft, open access), ch. 9 (relative motion)
-and ch. 15 (rendezvous). Conventions here follow that book.
+and ch. 15 (rendezvous). Frame: x radial outward, y along-track, z cross-track.
