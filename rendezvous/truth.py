@@ -57,6 +57,33 @@ def relative_to_inertial(target: np.ndarray, rel: np.ndarray) -> np.ndarray:
     return np.concatenate((r, v))
 
 
+def propagate_controlled(rel0: np.ndarray, controls: np.ndarray, dt: float,
+                         mu: float, radius: float) -> np.ndarray:
+    """Truth trajectory with a thrust acceleration on the chaser.
+
+    controls[k] is held constant in the (rotating) target frame for step k.
+    Returns (len(controls)+1, 6) relative states at the step boundaries.
+    """
+    target = circular_target(mu, radius)
+    state = np.concatenate((target, relative_to_inertial(target, rel0)))
+    out = [np.asarray(rel0, dtype=float)]
+    for u in controls:
+
+        def rhs(_, s):
+            rt, vt, rc, vc = s[0:3], s[3:6], s[6:9], s[9:12]
+            rot, _omega = _target_frame(s[0:6])
+            at = -mu * rt / np.linalg.norm(rt) ** 3
+            ac = -mu * rc / np.linalg.norm(rc) ** 3 + rot.T @ u
+            return np.concatenate((vt, at, vc, ac))
+
+        sol = solve_ivp(rhs, (0.0, dt), state, method="DOP853", rtol=RTOL, atol=ATOL)
+        if not sol.success:
+            raise RuntimeError(sol.message)
+        state = sol.y[:, -1]
+        out.append(inertial_to_relative(state[:6], state[6:]))
+    return np.array(out)
+
+
 def propagate_relative(rel0: np.ndarray, times: np.ndarray, mu: float, radius: float) -> np.ndarray:
     """Truth relative trajectory for a chaser starting at rel0 about a circular target."""
     target0 = circular_target(mu, radius)

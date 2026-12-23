@@ -25,9 +25,10 @@ initial_relative:
 terminal:
   position_m: [0.0, 0.0, 0.0]       # docking port at the target origin
   speed_max_m_s: 0.05               # ASSUMED, docking latches need a small nonzero closing speed
-  approach_axis: null               # TBD by user: V-bar or R-bar (Wakker 15.4 compares them)
-  cone_half_angle_deg: null         # TBD by user, design variable of the guidance problem
-  horizon_s: null                   # TBD by user; Wakker 15.2 shows flight time matters (singular at nt = 0, 2pi, ...)
+  approach_axis: v-bar              # CHOSEN, the hold point is already on the V-bar
+  cone_half_angle_deg: 15.0         # CHOSEN (starting value), sweep it in scripts/convex_approach.py
+  horizon_s: 5554.0                 # CHOSEN, one orbit, compares with the two-impulse baseline
+  steps: 100                        # CHOSEN, thrust is held constant over each step
 
 cw_validity:
   # Wakker p.208 rule of thumb: accurate for up to one orbit and these ratios to orbit radius.
