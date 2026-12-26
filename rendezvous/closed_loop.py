@@ -11,7 +11,7 @@ import numpy as np
 from rendezvous.config import mean_motion, target_radius
 from rendezvous.ekf import Ekf, measure
 from rendezvous.guidance import solve_approach
-from rendezvous.truth import propagate_controlled
+from rendezvous.truth import propagate_burn
 
 
 @dataclass
@@ -19,7 +19,7 @@ class Flight:
     times: np.ndarray      # (M+1,) s, at the filter rate
     truth: np.ndarray      # (M+1, 6)
     estimate: np.ndarray   # (M+1, 6)
-    controls: np.ndarray   # (M, 3) applied thrust acceleration, m/s^2
+    controls: np.ndarray   # (M, 3) thrust acceleration actually applied, m/s^2
     goal: np.ndarray       # (3,) standoff point
     half_angle_deg: float
     abort_step: int | None  # first guidance step whose estimate was far outside the cone
@@ -43,8 +43,30 @@ class Flight:
         return np.maximum(np.hypot(x, z) + np.tan(np.radians(self.half_angle_deg)) * y, 0.0)
 
 
-def fly(cfg: dict, seed: int, replan: bool = True) -> Flight:
-    """One approach. replan=False plans once from the first estimate and flies it open loop."""
+def apply_thrust_error(u: np.ndarray, scale: float, tilt: float, azimuth: float) -> np.ndarray:
+    """What the thruster really does when commanded u.
+
+    scale: fractional magnitude error. tilt: angle off the commanded direction [rad].
+    azimuth: which way it tilts, measured around the command [rad].
+    """
+    size = np.linalg.norm(u)
+    if size == 0.0:
+        return np.array(u, dtype=float)
+    axis = u / size
+    reference = np.array([0.0, 0.0, 1.0] if abs(axis[2]) < 0.9 else [1.0, 0.0, 0.0])
+    e1 = np.cross(axis, reference)
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(axis, e1)
+    direction = np.cos(tilt) * axis + np.sin(tilt) * (np.cos(azimuth) * e1 + np.sin(azimuth) * e2)
+    return (1.0 + scale) * size * direction
+
+
+def fly(cfg: dict, seed: int, replan: bool = True, thrust_errors: bool = False) -> Flight:
+    """One approach. replan=False plans once from the first estimate and flies it open loop.
+
+    With thrust_errors, one scale error and one misalignment are drawn per flight and held for
+    all of it (cfg["monte_carlo"]). The filter only ever sees the commanded thrust.
+    """
     mu, radius, n = cfg["constants"]["mu_m3_s2"], target_radius(cfg), mean_motion(cfg)
     init, term, sensors, filt, loop = (
         cfg[k] for k in ("initial_relative", "terminal", "sensors", "filter", "closed_loop"))
@@ -61,6 +83,13 @@ def fly(cfg: dict, seed: int, replan: bool = True) -> Flight:
     p0 = np.diag([filt["initial_pos_sigma_m"]] * 3 + [filt["initial_vel_sigma_m_s"]] * 3) ** 2
     rng = np.random.default_rng(seed)
     noise = np.sqrt(np.diag(r))
+    scale, tilt, azimuth = 0.0, 0.0, 0.0
+    if thrust_errors:
+        mc = cfg["monte_carlo"]
+        thrust_rng = np.random.default_rng([seed, 1])  # leaves the other draws unchanged
+        scale = mc["thrust_scale_sigma"] * thrust_rng.standard_normal()
+        tilt = np.radians(mc["thrust_pointing_sigma_deg"]) * abs(thrust_rng.standard_normal())
+        azimuth = thrust_rng.uniform(0.0, 2.0 * np.pi)
 
     # The chaser is not exactly where the plan says: disperse the truth, not the belief.
     nominal = np.array(init["position_m"] + init["velocity_m_s"], dtype=float)
@@ -83,13 +112,13 @@ def fly(cfg: dict, seed: int, replan: bool = True) -> Flight:
                 plan = solve_approach(n, ekf.x, horizon, steps, u_max, angle, goal=goal, soft=True)
             u = plan.controls[k]
 
-        segment = propagate_controlled(state, np.tile(u, (substeps, 1)), dt, mu, radius)[1:]
-        for state in segment:
+        applied = apply_thrust_error(u, scale, tilt, azimuth)
+        for state in propagate_burn(state, applied, dt, substeps, mu, radius):
             ekf.predict(u)
             ekf.update(measure(state) + noise * rng.standard_normal(3))
             truth.append(state)
             estimate.append(ekf.x)
-            controls.append(u)
+            controls.append(applied)
 
     return Flight(dt * np.arange(len(truth)), np.array(truth), np.array(estimate),
                   np.array(controls), goal, angle, abort_step)

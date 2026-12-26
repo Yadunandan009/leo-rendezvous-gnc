@@ -51,3 +51,15 @@ filter:
 closed_loop:
   standoff_m: [0.0, -10.0, 0.0]     # CHOSEN, guidance stops 10 m behind the target
   abort_violation_m: 20.0           # ASSUMED, estimate this far outside the cone raises the abort flag
+
+# Success limits fixed on 2026-12-27, before any Monte Carlo run. Do not tune them to results.
+monte_carlo:
+  runs: 200                         # CHOSEN
+  first_seed: 1000                  # CHOSEN, seeds 0-9 were used to tune the filter
+  thrust_scale_sigma: 0.02          # ASSUMED, 1 sigma, one value per flight
+  thrust_pointing_sigma_deg: 1.0    # ASSUMED, 1 sigma, one value per flight
+  success:                          # CHOSEN, all four must hold
+    max_position_error_m: 0.30      # from the standoff, at the end
+    max_speed_m_s: 0.01             # at the end
+    max_cone_violation_m: 3.0       # true position, any time
+    max_delta_v_m_s: 5.0            # thrust actually applied
