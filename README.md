@@ -18,8 +18,9 @@ path is cheap but unsafe: it drops 1 km below the target and passes 127 m beyond
 | Nonlinear two-body truth model | done |
 | Two-impulse baseline | done |
 | Convex guidance with thrust limit and approach cone | done, open loop |
-| Relative navigation filter (EKF on range and bearing) | done, not yet feeding the guidance |
-| Closed loop and Monte Carlo | next |
+| Relative navigation filter (EKF on range and bearing) | done |
+| Closed loop, replanning from the filter | done |
+| Monte Carlo | next |
 
 [STATUS.md](STATUS.md) has the full checklist.
 
@@ -90,15 +91,35 @@ update iterates.
 
 ![EKF position error with 3 sigma bounds](docs/figures/ekf_errors.png)
 
+### Closed loop
+
+The guidance replans every 55 s from the filter's estimate and stops at a standoff 10 m
+behind the target ([formulation](docs/derivations/closed_loop.md)). The open-loop case
+plans once from the first estimate, when position is known to 100 m and velocity to
+0.1 m/s. Five seeds:
+
+| | Closed loop | Open loop |
+|---|---|---|
+| Miss at the standoff | 0.05 to 0.12 m | 548 to 2808 m |
+| Arrival speed | below 1 mm/s | 65 to 326 mm/s |
+| Delta-v | 3.5 to 4.2 m/s | 3.4 to 4.1 m/s |
+| Furthest outside the cone | 1.3 m | 1061 m |
+
+![Closed-loop and open-loop approaches](docs/figures/closed_loop.png)
+
+A noisy estimate can fall outside the cone, where the hard problem has no solution, so the
+cone and end condition are soft with a large linear penalty.
+
 ## Limitations
 
-- **Open loop.** The guidance does not yet use the filter. Flown in the truth model, the
-  15° plan misses by 62 m. Closing that gap needs replanning from the estimate.
-- The filter is given the applied thrust exactly, and the sensors have no bias or outliers.
+- The closed loop has been run on five seeds only; there is no Monte Carlo yet.
+- Thrust is applied exactly as commanded and known exactly to the filter. The sensors have
+  no bias, dropouts or outliers.
+- The abort case is only flagged. A passively safe abort manoeuvre is not designed.
+- Docking is not simulated: the approach ends at the standoff.
 - No J2, drag or other perturbations.
 - Attitude is assumed perfect, and the thruster can point anywhere. Mass is constant.
-- The cone is enforced at the 100 time points only; in between, the path leaves it by up to
-  0.29 m.
+- The cone is enforced at the 100 guidance time points only, not in between.
 - Chaser mass, thrust and sensor noise are placeholders, tagged ASSUMED in
   [configs/scenario.yaml](configs/scenario.yaml).
 
@@ -112,6 +133,7 @@ PYTHONPATH=. .venv/bin/python scripts/cw_vs_truth.py
 PYTHONPATH=. .venv/bin/python scripts/two_impulse_baseline.py
 PYTHONPATH=. .venv/bin/python scripts/convex_approach.py
 PYTHONPATH=. .venv/bin/python scripts/ekf_run.py
+PYTHONPATH=. .venv/bin/python scripts/closed_loop_run.py
 ```
 
 | Path | Contents |
@@ -121,6 +143,7 @@ PYTHONPATH=. .venv/bin/python scripts/ekf_run.py
 | `rendezvous/two_impulse.py` | Two-burn transfer |
 | `rendezvous/guidance.py` | Convex guidance |
 | `rendezvous/ekf.py` | Iterated EKF on range and bearing |
+| `rendezvous/closed_loop.py` | Guidance and filter flying against the truth model |
 | `tests/` | Checks against published values and independent numerical methods |
 
 ## How this was built

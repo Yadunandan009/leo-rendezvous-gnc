@@ -47,3 +47,7 @@ filter:
   initial_vel_sigma_m_s: 0.1        # ASSUMED
   accel_sigma_m_s2: 1.0e-4          # CHOSEN by sweep: 1e-5 is badly overconfident against the truth model
   iterations: 5                     # CHOSEN, measurement relinearisations per update (1 = plain EKF)
+
+closed_loop:
+  standoff_m: [0.0, -10.0, 0.0]     # CHOSEN, guidance stops 10 m behind the target
+  abort_violation_m: 20.0           # ASSUMED, estimate this far outside the cone raises the abort flag

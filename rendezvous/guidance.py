@@ -4,7 +4,11 @@
     subject to  s_{k+1} = Phi(dt) s_k + Bd(dt) u_k       (CW, thrust held over each step)
                 |u_k| <= u_max
                 sqrt(x_k^2 + z_k^2) <= -y_k tan(theta)   (cone behind the target)
-                s_0 = current state, s_N = 0
+                s_0 = current state, s_N = goal (at rest)
+
+The cone's tip is at the target, whatever the goal. With soft=True the cone and the end
+condition may be broken at a large linear cost, so that a solution always exists: needed
+when replanning from a noisy estimate, which can lie outside the cone or too late to stop.
 
 u is a thrust acceleration [m/s^2] in the target frame. The cost assumes one thruster that
 can point anywhere; fixed thrusters on three axes would use the 1-norm instead. Mass is
@@ -40,14 +44,20 @@ class Plan:
     times: np.ndarray     # (N+1,) s
     states: np.ndarray    # (N+1, 6)
     controls: np.ndarray  # (N, 3) m/s^2
+    cone_slack: float = 0.0  # largest planned distance outside the cone after the start, m
+    end_miss: float = 0.0    # planned distance from the goal at the last step, m
 
     @property
     def delta_v(self) -> float:
         return float(np.linalg.norm(self.controls, axis=1).sum() * (self.times[1] - self.times[0]))
 
 
+SLACK_WEIGHT = 1e3  # large enough that slack stays zero whenever the hard problem is solvable
+
+
 def solve_approach(n: float, state0: np.ndarray, horizon: float, steps: int,
-                   u_max: float, half_angle_deg: float | None) -> Plan:
+                   u_max: float, half_angle_deg: float | None,
+                   goal: np.ndarray = (0.0, 0.0, 0.0), soft: bool = False) -> Plan:
     """Solve the approach problem. half_angle_deg=None removes the cone.
 
     Raises ValueError if no trajectory satisfies the constraints.
@@ -62,18 +72,39 @@ def solve_approach(n: float, state0: np.ndarray, horizon: float, steps: int,
 
     s = cp.Variable((steps + 1, 6))
     u = cp.Variable((steps, 3))
+    end = np.concatenate((goal, np.zeros(3))) / s_scale
     constraints = [
         s[0] == state0 / s_scale,
-        s[steps] == 0,
         s[1:] == s[:-1] @ a.T + u @ b.T,
         cp.norm(u, 2, axis=1) <= u_max / u_scale,
     ]
-    if half_angle_deg is not None:
-        constraints.append(
-            cp.norm(s[:, [0, 2]], 2, axis=1) <= -np.tan(np.radians(half_angle_deg)) * s[:, 1])
+    cost = cp.sum(cp.norm(u, 2, axis=1))
 
-    problem = cp.Problem(cp.Minimize(cp.sum(cp.norm(u, 2, axis=1))), constraints)
+    cone_slack = None
+    if half_angle_deg is not None:
+        outside = (cp.norm(s[:, [0, 2]], 2, axis=1)
+                   + np.tan(np.radians(half_angle_deg)) * s[:, 1])
+        if soft:
+            # s[0] is given, so only later steps can be steered back inside.
+            cone_slack = cp.Variable(steps, nonneg=True)
+            constraints.append(outside[1:] <= cone_slack)
+            cost += SLACK_WEIGHT * cp.sum(cone_slack)
+        else:
+            constraints.append(outside <= 0)
+
+    if soft:
+        cost += SLACK_WEIGHT * cp.norm(s[steps] - end, 2)
+    else:
+        constraints.append(s[steps] == end)
+
+    problem = cp.Problem(cp.Minimize(cost), constraints)
     problem.solve(solver=cp.CLARABEL)
-    if problem.status != cp.OPTIMAL:
+    accepted = (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) if soft else (cp.OPTIMAL,)
+    if problem.status not in accepted:
         raise ValueError(f"no feasible approach (solver status: {problem.status})")
-    return Plan(np.linspace(0.0, horizon, steps + 1), s.value * s_scale, u.value * u_scale)
+
+    states = s.value * s_scale
+    slack = 0.0 if cone_slack is None else max(float(cone_slack.value.max()), 0.0) * length
+    return Plan(np.linspace(0.0, horizon, steps + 1), states, u.value * u_scale,
+                cone_slack=slack,
+                end_miss=float(np.linalg.norm(states[-1, :3] - np.asarray(goal))))

@@ -14,7 +14,7 @@ written from your derivation (see `CLAUDE.md`).
 - [x] 5 🔴 Baseline: two-impulse transfer from the hold point (Wakker 15.2 and 15.3)
 - [x] 6 🔴 Convex guidance: formulation on paper first (`docs/derivations/convex_formulation.md`), then cvxpy
 - [x] 7 🔴 Relative-state EKF on range and bearing
-- [ ] 8 Closed loop: guidance + EKF against truth, one nominal run
+- [x] 8 Closed loop: guidance + EKF against truth, one nominal run
 - [ ] 9 Monte Carlo (about 200 runs), success rate and fuel plots
 - [ ] 10 Vizard animation of the closed-loop run (replaces the Basilisk truth cross-check, cut)
 - [ ] 11 Write-up: README with the figures and honest limitations
@@ -34,5 +34,5 @@ for visualisation.
 
 ## Next up
 
-Item 8: decide on paper how the loop closes (how often to replan, what happens near the
-target where the bearings are undefined), then bring it for review.
+Item 9: decide what is varied between Monte Carlo runs and what counts as success.
+Also open: a passively safe abort manoeuvre (`docs/derivations/closed_loop.md`).
