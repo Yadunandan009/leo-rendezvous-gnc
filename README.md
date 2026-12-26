@@ -18,8 +18,8 @@ path is cheap but unsafe: it drops 1 km below the target and passes 127 m beyond
 | Nonlinear two-body truth model | done |
 | Two-impulse baseline | done |
 | Convex guidance with thrust limit and approach cone | done, open loop |
-| Relative navigation filter (EKF on range and bearing) | next |
-| Closed loop and Monte Carlo | planned |
+| Relative navigation filter (EKF on range and bearing) | done, not yet feeding the guidance |
+| Closed loop and Monte Carlo | next |
 
 [STATUS.md](STATUS.md) has the full checklist.
 
@@ -71,10 +71,30 @@ dynamics, a thrust limit and the approach cone
 
 With no cone the solver reproduces the two-burn cost, which is a check on the solver setup.
 
+### Navigation filter
+
+An EKF estimates the relative state from noisy range and two bearing angles, at 1 Hz along
+the 15° approach flown in the truth model ([formulation](docs/derivations/ekf.md)). After
+the first 0.1 orbit, over ten noise seeds:
+
+| Filter | RMS position (m) | RMS velocity (mm/s) | Mean NEES (ideal 6) |
+|---|---|---|---|
+| iterated EKF (used) | 0.48 | 1.7 | 3.5 |
+| plain EKF | 0.73 | 2.9 | 4.9 |
+| iterated, process noise ten times smaller | 0.34 | 1.5 | 67 |
+
+The last row has the smallest error and is the worst filter: NEES compares the error with
+the uncertainty the filter claims, and 67 means it badly understates it. A precise range
+with a large initial uncertainty also defeats a single linearisation, which is why the
+update iterates.
+
+![EKF position error with 3 sigma bounds](docs/figures/ekf_errors.png)
+
 ## Limitations
 
-- **Open loop.** The plans assume the state is known exactly. Flown in the truth model, the
-  15° plan misses by 62 m. Closing that gap needs the filter and replanning.
+- **Open loop.** The guidance does not yet use the filter. Flown in the truth model, the
+  15° plan misses by 62 m. Closing that gap needs replanning from the estimate.
+- The filter is given the applied thrust exactly, and the sensors have no bias or outliers.
 - No J2, drag or other perturbations.
 - Attitude is assumed perfect, and the thruster can point anywhere. Mass is constant.
 - The cone is enforced at the 100 time points only; in between, the path leaves it by up to
@@ -91,6 +111,7 @@ python3 -m venv .venv
 PYTHONPATH=. .venv/bin/python scripts/cw_vs_truth.py
 PYTHONPATH=. .venv/bin/python scripts/two_impulse_baseline.py
 PYTHONPATH=. .venv/bin/python scripts/convex_approach.py
+PYTHONPATH=. .venv/bin/python scripts/ekf_run.py
 ```
 
 | Path | Contents |
@@ -99,6 +120,7 @@ PYTHONPATH=. .venv/bin/python scripts/convex_approach.py
 | `rendezvous/truth.py` | Nonlinear two-body model and frame conversions |
 | `rendezvous/two_impulse.py` | Two-burn transfer |
 | `rendezvous/guidance.py` | Convex guidance |
+| `rendezvous/ekf.py` | Iterated EKF on range and bearing |
 | `tests/` | Checks against published values and independent numerical methods |
 
 ## How this was built

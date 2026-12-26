@@ -41,3 +41,9 @@ sensors:
   range_sigma_m: 0.1                # ASSUMED
   bearing_sigma_deg: 0.1            # ASSUMED
   rate_hz: 1.0                      # ASSUMED
+
+filter:
+  initial_pos_sigma_m: 100.0        # ASSUMED, how well the start is known
+  initial_vel_sigma_m_s: 0.1        # ASSUMED
+  accel_sigma_m_s2: 1.0e-4          # CHOSEN by sweep: 1e-5 is badly overconfident against the truth model
+  iterations: 5                     # CHOSEN, measurement relinearisations per update (1 = plain EKF)

@@ -13,7 +13,7 @@ written from your derivation (see `CLAUDE.md`).
 - [x] 4 🔴 Nonlinear two-body truth propagator; plot CW vs truth divergence vs initial range
 - [x] 5 🔴 Baseline: two-impulse transfer from the hold point (Wakker 15.2 and 15.3)
 - [x] 6 🔴 Convex guidance: formulation on paper first (`docs/derivations/convex_formulation.md`), then cvxpy
-- [ ] 7 🔴 Relative-state EKF on range and bearing
+- [x] 7 🔴 Relative-state EKF on range and bearing
 - [ ] 8 Closed loop: guidance + EKF against truth, one nominal run
 - [ ] 9 Monte Carlo (about 200 runs), success rate and fuel plots
 - [ ] 10 Vizard animation of the closed-loop run (replaces the Basilisk truth cross-check, cut)
@@ -34,5 +34,5 @@ for visualisation.
 
 ## Next up
 
-Item 7: write the EKF measurement model on paper (range and bearing as functions of the
-state, and their Jacobian), then bring it for review.
+Item 8: decide on paper how the loop closes (how often to replan, what happens near the
+target where the bearings are undefined), then bring it for review.
