@@ -73,6 +73,9 @@ def fly(cfg: dict, seed: int, replan: bool = True, thrust_errors: bool = False) 
     u_max = cfg["chaser"]["thrust_max_n"] / cfg["chaser"]["mass_kg"]
     horizon, steps, angle = term["horizon_s"], term["steps"], term["cone_half_angle_deg"]
     goal = np.array(loop["standoff_m"], dtype=float)
+    limit = loop.get("speed_limit")
+    if limit is not None:
+        limit = limit["v0_m_s"], limit["k_per_s"]
 
     plan_dt = horizon / steps
     substeps = round(plan_dt * sensors["rate_hz"])
@@ -104,12 +107,16 @@ def fly(cfg: dict, seed: int, replan: bool = True, thrust_errors: bool = False) 
         if abort_step is None and outside > loop["abort_violation_m"]:
             abort_step = k  # flagged only: no abort manoeuvre is implemented
         if replan:
-            plan = solve_approach(n, ekf.x, (steps - k) * plan_dt, steps - k, u_max, angle,
-                                  goal=goal, soft=True)
+            # Aim to arrive early, then keep replanning a short horizon to hold position.
+            ahead = max(steps - loop.get("arrive_early_steps", 0) - k, loop.get("hold_horizon_steps", 1))
+            plan = solve_approach(n, ekf.x, ahead * plan_dt, ahead, u_max, angle,
+                                  goal=goal, soft=True,
+                                  speed_limit=limit)
             u = plan.controls[0]
         else:
             if plan is None:
-                plan = solve_approach(n, ekf.x, horizon, steps, u_max, angle, goal=goal, soft=True)
+                plan = solve_approach(n, ekf.x, horizon, steps, u_max, angle, goal=goal, soft=True,
+                                  speed_limit=limit)
             u = plan.controls[k]
 
         applied = apply_thrust_error(u, scale, tilt, azimuth)

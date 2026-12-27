@@ -20,7 +20,7 @@ path is cheap but unsafe: it drops 1 km below the target and passes 127 m beyond
 | Convex guidance with thrust limit and approach cone | done, open loop |
 | Relative navigation filter (EKF on range and bearing) | done |
 | Closed loop, replanning from the filter | done |
-| Monte Carlo | next |
+| Monte Carlo with thrust errors | done: 33 % pass at first, 90 % after a speed limit |
 
 [STATUS.md](STATUS.md) has the full checklist.
 
@@ -94,27 +94,71 @@ update iterates.
 ### Closed loop
 
 The guidance replans every 55 s from the filter's estimate and stops at a standoff 10 m
-behind the target ([formulation](docs/derivations/closed_loop.md)). The open-loop case
+behind the target ([formulation](docs/derivations/closed_loop.md)). Here thrust is applied
+exactly as commanded. The open-loop case
 plans once from the first estimate, when position is known to 100 m and velocity to
 0.1 m/s. Five seeds:
 
 | | Closed loop | Open loop |
 |---|---|---|
-| Miss at the standoff | 0.05 to 0.12 m | 548 to 2808 m |
-| Arrival speed | below 1 mm/s | 65 to 326 mm/s |
-| Delta-v | 3.5 to 4.2 m/s | 3.4 to 4.1 m/s |
-| Furthest outside the cone | 1.3 m | 1061 m |
+| Miss at the standoff | 0.01 to 0.06 m | 550 to 2806 m |
+| Arrival speed | below 1 mm/s | 65 to 327 mm/s |
+| Delta-v | 4.4 to 5.2 m/s | 3.7 to 4.4 m/s |
+| Furthest outside the cone | 1.3 m | 1062 m |
+
+These use the speed limit added after the Monte Carlo below.
 
 ![Closed-loop and open-loop approaches](docs/figures/closed_loop.png)
 
 A noisy estimate can fall outside the cone, where the hard problem has no solution, so the
 cone and end condition are soft with a large linear penalty.
 
+### Monte Carlo
+
+200 flights with initial-state errors, sensor noise and a thrust error held through each
+flight (1 sigma: 2 % in size, 1 degree in direction). The filter sees only the commanded
+thrust. The success limits were committed before the run.
+
+| | First version | With speed limit | Same, 200 unused seeds |
+|---|---|---|---|
+| **Flights passing** | **65 of 200 (33 %)** | **179 of 200 (90 %)** | **183 of 200 (92 %)** |
+| 95 % interval | 26 to 39 % | 85 to 93 % | 87 to 95 % |
+| Failing position (limit 0.30 m) | 135 | 0 | 0 |
+| Failing speed (limit 10 mm/s) | 88 | 0 | 0 |
+| Failing cone (limit 3 m) | 0 | 0 | 0 |
+| Failing delta-v (limit 5 m/s) | 0 | 21 | 17 |
+| Median delta-v (m/s) | 3.69 | 4.64 | 4.64 |
+
+**Why the first version failed.** It minimised fuel with no limit on approach speed, so it
+braked in one 55 s burn of about 0.42 m/s at the very end, with nothing after it to correct
+an error. The size of a flight's thrust error correlated 0.99 with its arrival speed and
+0.97 with its position error.
+
+**The fix.** Speed is limited to 0.02 m/s + 0.006/s times the distance left along the approach
+axis, which keeps the problem convex. The plan also aims to arrive 9 minutes early and then
+holds. These numbers were tuned on separate seeds (2000 to 2039). The fix was designed after
+seeing the first result, so the last column is the cleaner test.
+
+**The price is fuel.** The remaining failures are all over the delta-v limit.
+
+**Safety is better, not solved.** Engines switched off at any point in the second half of the
+approach, three flights each, then one orbit of drift. The first version could pass 4.3 m from
+the target's centre with 50 s of warning. With the speed limit the same kind of failure
+leaves about 4 minutes and 5.4 m; a failure during the final hold can still drift to 0.7 m
+one orbit later. A passively safe approach is not designed.
+
+![Monte Carlo results with the speed limit](docs/figures/monte_carlo.png)
+
+The [first version's results](docs/figures/monte_carlo_original.png) are reproduced by the
+`--original` flag.
+
 ## Limitations
 
-- The closed loop has been run on five seeds only; there is no Monte Carlo yet.
-- Thrust is applied exactly as commanded and known exactly to the filter. The sensors have
-  no bias, dropouts or outliers.
+- The approach is not passively safe: a thruster failure can still bring the chaser onto the
+  target (see Monte Carlo).
+- About one flight in ten uses more than the fuel limit.
+- Thrust error is a constant scale and misalignment per flight; no noise from burn to burn.
+  The sensors have no bias, dropouts or outliers.
 - The abort case is only flagged. A passively safe abort manoeuvre is not designed.
 - Docking is not simulated: the approach ends at the standoff.
 - No J2, drag or other perturbations.
@@ -134,6 +178,7 @@ PYTHONPATH=. .venv/bin/python scripts/two_impulse_baseline.py
 PYTHONPATH=. .venv/bin/python scripts/convex_approach.py
 PYTHONPATH=. .venv/bin/python scripts/ekf_run.py
 PYTHONPATH=. .venv/bin/python scripts/closed_loop_run.py
+OMP_NUM_THREADS=1 PYTHONPATH=. .venv/bin/python scripts/monte_carlo.py --workers 6
 ```
 
 | Path | Contents |
@@ -144,6 +189,7 @@ PYTHONPATH=. .venv/bin/python scripts/closed_loop_run.py
 | `rendezvous/guidance.py` | Convex guidance |
 | `rendezvous/ekf.py` | Iterated EKF on range and bearing |
 | `rendezvous/closed_loop.py` | Guidance and filter flying against the truth model |
+| `rendezvous/monte_carlo.py` | Success criteria and scoring |
 | `tests/` | Checks against published values and independent numerical methods |
 
 ## How this was built

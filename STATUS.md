@@ -15,7 +15,7 @@ written from your derivation (see `CLAUDE.md`).
 - [x] 6 🔴 Convex guidance: formulation on paper first (`docs/derivations/convex_formulation.md`), then cvxpy
 - [x] 7 🔴 Relative-state EKF on range and bearing
 - [x] 8 Closed loop: guidance + EKF against truth, one nominal run
-- [ ] 9 Monte Carlo (about 200 runs), success rate and fuel plots
+- [x] 9 Monte Carlo (about 200 runs), success rate and fuel plots
 - [ ] 10 Vizard animation of the closed-loop run (replaces the Basilisk truth cross-check, cut)
 - [ ] 11 Write-up: README with the figures and honest limitations
 
@@ -34,5 +34,6 @@ for visualisation.
 
 ## Next up
 
-Item 9: decide what is varied between Monte Carlo runs and what counts as success.
+Monte Carlo done: 65/200, then 179/200 with a speed limit and early arrival (183/200 on unused
+seeds). Next: push, then resume, LinkedIn, outreach and interview prep.
 Also open: a passively safe abort manoeuvre (`docs/derivations/closed_loop.md`).

@@ -51,6 +51,11 @@ filter:
 closed_loop:
   standoff_m: [0.0, -10.0, 0.0]     # CHOSEN, guidance stops 10 m behind the target
   abort_violation_m: 20.0           # ASSUMED, estimate this far outside the cone raises the abort flag
+  speed_limit:                      # added after the first Monte Carlo (65/200)
+    v0_m_s: 0.02                    # |v| <= v0 + k * (distance to go along the V-bar)
+    k_per_s: 0.006                  # tuned on seeds 2000-2039, not on the evaluation seeds
+  arrive_early_steps: 10            # plan to arrive this many steps before the end, same tuning
+  hold_horizon_steps: 5             # shortest replanning horizon once arrived, same tuning
 
 # Success limits fixed on 2026-12-27, before any Monte Carlo run. Do not tune them to results.
 monte_carlo:

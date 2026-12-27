@@ -1,12 +1,15 @@
 """Monte Carlo of the closed-loop approach with thrust errors (STATUS item 9).
 
 Writes outputs/monte_carlo.csv and docs/figures/monte_carlo.png, and prints the success rate.
+--original reruns the first version of the guidance (no speed limit, no early arrival) and
+writes *_original files. --first-seed picks another set of flights.
 Run with one BLAS thread per worker:
     OMP_NUM_THREADS=1 PYTHONPATH=. .venv/bin/python scripts/monte_carlo.py --workers 6
 """
 import argparse
 import csv
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import matplotlib
@@ -26,8 +29,11 @@ LABELS = ("position error at standoff [m]", "arrival speed [m/s]",
           "furthest outside cone [m]", "delta-v [m/s]")
 
 
-def one(seed: int) -> dict:
+def one(seed: int, original: bool = False) -> dict:
     cfg = load_scenario()
+    if original:
+        for key in ("speed_limit", "arrive_early_steps", "hold_horizon_steps"):
+            del cfg["closed_loop"][key]
     try:
         flight = fly(cfg, seed, thrust_errors=True)
     except Exception as exc:  # a flight that dies is a failed run, and must be counted
@@ -42,18 +48,25 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=int, default=mc["runs"])
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--original", action="store_true")
+    parser.add_argument("--first-seed", type=int, default=mc["first_seed"])
     args = parser.parse_args()
+    suffix = "_original" if args.original else ""
+    if args.first_seed != mc["first_seed"]:
+        suffix += f"_seed{args.first_seed}"
+    csv_path = CSV.with_stem(CSV.stem + suffix)
+    figure_path = FIGURE.with_stem(FIGURE.stem + suffix)
 
-    seeds = range(mc["first_seed"], mc["first_seed"] + args.runs)
+    seeds = range(args.first_seed, args.first_seed + args.runs)
     rows = []
     with ProcessPoolExecutor(args.workers) as pool:
-        for row in pool.map(one, seeds):
+        for row in pool.map(partial(one, original=args.original), seeds):
             rows.append(row)
             print(f"\r{len(rows)}/{args.runs}", end="", flush=True)
     print()
 
-    CSV.parent.mkdir(exist_ok=True)
-    with CSV.open("w", newline="") as handle:
+    csv_path.parent.mkdir(exist_ok=True)
+    with csv_path.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
@@ -80,9 +93,9 @@ def main() -> None:
         ax.set_ylabel("runs")
     fig.suptitle(f"{successes}/{len(rows)} successful (dashed: limit)")
     fig.tight_layout()
-    FIGURE.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIGURE, dpi=150)
-    print(f"saved {CSV} and {FIGURE}")
+    figure_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(figure_path, dpi=150)
+    print(f"saved {csv_path} and {figure_path}")
 
 
 if __name__ == "__main__":

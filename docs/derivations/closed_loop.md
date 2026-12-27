@@ -20,6 +20,18 @@ zero and the answer is the same.
 
 If the estimate is further outside the cone than a threshold, an abort flag is raised.
 
+## Speed limit and early arrival
+
+Added after the first Monte Carlo, where braking was left to one last burn:
+
+    |v_k| <= v0 + k (y_goal - y_k),    v0 = 0.02 m/s, k = 0.006 1/s
+
+The distance is measured along the approach axis. Using |p - goal| would make the
+constraint non-convex. It is soft during replanning, like the cone.
+
+The plan aims to arrive 10 steps early. After that each replan uses a 5-step horizon, so
+later errors can still be corrected.
+
 ## Where it ends
 
 At a standoff point 10 m behind the target. At the target the bearings are undefined, and

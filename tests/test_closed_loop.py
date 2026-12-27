@@ -61,3 +61,14 @@ def test_closed_loop_reaches_the_standoff(flights):
 def test_closing_the_loop_beats_open_loop(flights):
     closed, open_loop = flights
     assert closed.end_miss < 0.1 * open_loop.end_miss
+
+
+def test_speed_limit_holds_and_shrinks_the_last_burn():
+    s0 = np.array([0.0, -5000.0, 0.0, 0.0, 0.0, 0.0])
+    free = solve_approach(N, s0, PERIOD, 100, 0.05, 15.0, goal=GOAL)
+    slow = solve_approach(N, s0, PERIOD, 100, 0.05, 15.0, goal=GOAL, speed_limit=(0.02, 0.002))
+    speed = np.linalg.norm(slow.states[:, 3:], axis=1)
+    assert (speed <= 0.02 + 0.002 * (GOAL[1] - slow.states[:, 1]) + 1e-4).all()
+    dt = PERIOD / 100
+    assert np.linalg.norm(free.controls[-1]) * dt > 0.3
+    assert np.linalg.norm(slow.controls[-1]) * dt < 0.03

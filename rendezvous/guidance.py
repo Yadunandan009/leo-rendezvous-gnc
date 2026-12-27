@@ -4,7 +4,11 @@
     subject to  s_{k+1} = Phi(dt) s_k + Bd(dt) u_k       (CW, thrust held over each step)
                 |u_k| <= u_max
                 sqrt(x_k^2 + z_k^2) <= -y_k tan(theta)   (cone behind the target)
+                |v_k| <= v0 + k (y_goal - y_k)           (optional speed limit)
                 s_0 = current state, s_N = goal (at rest)
+
+The speed limit uses the distance still to go along the approach axis, not the straight-line
+distance: |v| <= v0 + k |p - goal| would not be convex.
 
 The cone's tip is at the target, whatever the goal. With soft=True the cone and the end
 condition may be broken at a large linear cost, so that a solution always exists: needed
@@ -57,7 +61,8 @@ SLACK_WEIGHT = 1e3  # large enough that slack stays zero whenever the hard probl
 
 def solve_approach(n: float, state0: np.ndarray, horizon: float, steps: int,
                    u_max: float, half_angle_deg: float | None,
-                   goal: np.ndarray = (0.0, 0.0, 0.0), soft: bool = False) -> Plan:
+                   goal: np.ndarray = (0.0, 0.0, 0.0), soft: bool = False,
+                   speed_limit: tuple[float, float] | None = None) -> Plan:
     """Solve the approach problem. half_angle_deg=None removes the cone.
 
     Raises ValueError if no trajectory satisfies the constraints.
@@ -91,6 +96,17 @@ def solve_approach(n: float, state0: np.ndarray, horizon: float, steps: int,
             cost += SLACK_WEIGHT * cp.sum(cone_slack)
         else:
             constraints.append(outside <= 0)
+
+    if speed_limit is not None:
+        v0, k = speed_limit
+        to_go = goal[1] - length * s[:, 1]                  # metres along the axis
+        excess = cp.norm(s[:, 3:], 2, axis=1) - (v0 + k * to_go) / (length * n)
+        if soft:
+            over = cp.Variable(steps, nonneg=True)          # s[0] is given
+            constraints.append(excess[1:] <= over)
+            cost += SLACK_WEIGHT * cp.sum(over)
+        else:
+            constraints.append(excess <= 0)
 
     if soft:
         cost += SLACK_WEIGHT * cp.norm(s[steps] - end, 2)
