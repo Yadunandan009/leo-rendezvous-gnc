@@ -8,6 +8,12 @@ relative dynamics and checked against a nonlinear two-body truth model.
 delta-v, about six times** the 0.60 m/s of the one-orbit two-burn transfer. The two-burn
 path is cheap but unsafe: it drops 1 km below the target and passes 127 m beyond it.
 
+![One closed-loop flight: the whole approach, the last 100 m, and speed against the speed limit](docs/figures/approach.gif)
+
+One closed-loop flight with thrust errors (`scripts/animate_approach.py`), seen in the target's
+frame. The orange arrow is the thrust on the chaser. It coasts, rides the lower edge of the cone,
+then brakes along the speed limit over the last 120 m.
+
 ![Convex approach inside the cone versus the two-impulse baseline](docs/figures/convex_approach.png)
 
 ## Status
@@ -20,7 +26,7 @@ path is cheap but unsafe: it drops 1 km below the target and passes 127 m beyond
 | Convex guidance with thrust limit and approach cone | done, open loop |
 | Relative navigation filter (EKF on range and bearing) | done |
 | Closed loop, replanning from the filter | done |
-| Monte Carlo with thrust errors | done: 33 % pass at first, 90 % after a speed limit |
+| Monte Carlo with thrust errors | done: 33 % pass at first, 90 % after a speed limit and earlier arrival |
 
 [STATUS.md](STATUS.md) has the full checklist.
 
@@ -179,6 +185,7 @@ PYTHONPATH=. .venv/bin/python scripts/convex_approach.py
 PYTHONPATH=. .venv/bin/python scripts/ekf_run.py
 PYTHONPATH=. .venv/bin/python scripts/closed_loop_run.py
 OMP_NUM_THREADS=1 PYTHONPATH=. .venv/bin/python scripts/monte_carlo.py --workers 6
+PYTHONPATH=. .venv/bin/python scripts/animate_approach.py --seed 1000
 PYTHONPATH=. .venv/bin/python scripts/vizard_export.py --seed 1000
 ```
 
