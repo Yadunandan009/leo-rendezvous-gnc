@@ -16,7 +16,7 @@ written from your derivation (see `CLAUDE.md`).
 - [x] 7 🔴 Relative-state EKF on range and bearing
 - [x] 8 Closed loop: guidance + EKF against truth, one nominal run
 - [x] 9 Monte Carlo (about 200 runs), success rate and fuel plots
-- [ ] 10 Vizard animation of the closed-loop run (replaces the Basilisk truth cross-check, cut)
+- [x] 10 Vizard animation of the closed-loop run (`scripts/vizard_export.py`; replaces the Basilisk truth cross-check, cut)
 - [ ] 11 Write-up: README with the figures and honest limitations
 
 The truth model is plain scipy. It is checked by its own tests, so Basilisk is used only

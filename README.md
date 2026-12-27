@@ -179,7 +179,12 @@ PYTHONPATH=. .venv/bin/python scripts/convex_approach.py
 PYTHONPATH=. .venv/bin/python scripts/ekf_run.py
 PYTHONPATH=. .venv/bin/python scripts/closed_loop_run.py
 OMP_NUM_THREADS=1 PYTHONPATH=. .venv/bin/python scripts/monte_carlo.py --workers 6
+PYTHONPATH=. .venv/bin/python scripts/vizard_export.py --seed 1000
 ```
+
+The last command saves one flight to `outputs/` for playback in
+Vizard, Basilisk's viewer. Vizard only draws the trajectory: the physics is the project's own
+truth model, and attitude is not simulated.
 
 | Path | Contents |
 |---|---|
